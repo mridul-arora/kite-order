@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open order in Kite</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f6f7f9; color: #222; }
+  .card { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 10px; padding: 18px 20px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 6px 0; border-bottom: 1px solid #eee; }
+  td:first-child { color: #666; width: 40%; }
+  button { width: 100%; margin-top: 16px; padding: 14px; font-size: 17px; border: 0; border-radius: 8px; background: #387ed1; color: #fff; }
+  .buy { color: #1a7f37; font-weight: bold; } .sell { color: #c62828; font-weight: bold; }
+  .note { font-size: 13px; color: #666; margin-top: 12px; line-height: 1.4; }
+  .err { color: #c62828; }
+  button:disabled { background: #b8c4d3; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Open this order in Kite</h1>
+  <div id="out"></div>
+  <form id="f" method="post" action="https://kite.zerodha.com/connect/basket">
+    <input type="hidden" name="api_key" id="k">
+    <input type="hidden" name="data" id="d">
+    <button type="submit" id="go">Open in Kite to review</button>
+  </form>
+  <p class="note">Nothing is placed by this page. Kite opens the order pre-filled; you check it there and tap to place it
+    (you may be asked to log in). Then create your stop and target ATOs from the ticket.</p>
+</div>
+<script>
+// The link carries everything after '#', so it never reaches any server except Kite (when you tap the button).
+// #k=<Kite Publisher api_key>&d=<base64url JSON list of orders>
+(function () {
+  var p = new URLSearchParams(location.hash.slice(1));
+  var out = document.getElementById("out"), go = document.getElementById("go");
+  try {
+    var b = p.get("d").replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    var orders = JSON.parse(atob(b));
+    if (!p.get("k") || !orders.length) throw new Error("missing key or order");
+    var rows = orders.map(function (o) {
+      return "<table>" +
+        "<tr><td>Action</td><td class='" + o.transaction_type.toLowerCase() + "'>" + o.transaction_type + "</td></tr>" +
+        "<tr><td>Contract</td><td>" + o.exchange + ": " + o.tradingsymbol + "</td></tr>" +
+        "<tr><td>Quantity</td><td>" + o.quantity + "</td></tr>" +
+        "<tr><td>Order</td><td>" + o.order_type + (o.price ? " ₹" + o.price : "") + " · " + o.product + "</td></tr>" +
+        (o.price ? "<tr><td>Value</td><td>₹" + Math.round(o.price * o.quantity).toLocaleString("en-IN") + "</td></tr>" : "") +
+        "</table>";
+    }).join("");
+    out.innerHTML = rows;
+    document.getElementById("k").value = p.get("k");
+    document.getElementById("d").value = JSON.stringify(orders);
+    if (p.get("dry")) { go.disabled = true; go.textContent = "Test mode: not sending to Kite"; }
+  } catch (e) {
+    out.innerHTML = "<p class='err'>This link is incomplete (" + e.message + ").</p>";
+    go.disabled = true;
+  }
+})();
+</script>
+</body>
+</html>
